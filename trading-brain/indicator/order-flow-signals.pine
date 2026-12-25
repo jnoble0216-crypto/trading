@@ -1,0 +1,48 @@
+//@version=6
+// Marks BUY / SELL when a sweep of a prior extreme is rejected with a long wick,
+// supporting delta and above-average volume. Signals only print after the bar closes.
+// Delta is ESTIMATED from lower-timeframe bars; it is not true bid/ask data.
+// A study aid with no proven edge. Test it before risking money.
+indicator("Order flow sweep signals", overlay = true, max_labels_count = 500)
+
+int    lookback  = input.int(10, "Sweep lookback (bars)", minval = 2)
+float  wickShare = input.float(0.5, "Minimum wick share of bar", minval = 0.1, maxval = 0.95, step = 0.05)
+float  volMult   = input.float(1.2, "Volume vs 20-bar average", minval = 0.1, step = 0.1)
+bool   needDelta = input.bool(true, "Require supporting delta")
+string lowerTf   = input.timeframe("1", "Delta timeframe (must be below the chart's)")
+float  rewardR   = input.float(2.0, "Target in R", minval = 0.5, step = 0.5)
+float  atrBuffer = input.float(0.1, "Stop buffer in ATR", minval = 0.0, step = 0.05)
+
+signedVolume() =>
+    close > open ? volume : close < open ? -volume : 0.0
+
+array<float> parts = request.security_lower_tf(syminfo.tickerid, lowerTf, signedVolume(), ignore_invalid_timeframe = true)
+float delta     = parts.size() > 0 ? parts.sum() : na
+float priorLow  = ta.lowest(low, lookback)[1]
+float priorHigh = ta.highest(high, lookback)[1]
+float avgVolume = ta.sma(volume, 20)[1]
+float atr       = ta.atr(14)
+float span      = high - low
+float lowerWick = span > 0 ? (math.min(open, close) - low) / span : 0.0
+float upperWick = span > 0 ? (high - math.max(open, close)) / span : 0.0
+bool  busy      = volume > avgVolume * volMult
+
+bool buy  = barstate.isconfirmed and low < priorLow and close > priorLow and lowerWick >= wickShare and busy and (not needDelta or delta > 0)
+bool sell = barstate.isconfirmed and high > priorHigh and close < priorHigh and upperWick >= wickShare and busy and (not needDelta or delta < 0)
+// A bar that sweeps both sides is unclear, so it gives no signal.
+bool buySignal  = buy and not sell
+bool sellSignal = sell and not buy
+
+levels(float stop) =>
+    float target = close + (close - stop) * rewardR
+    "Entry " + str.tostring(close, format.mintick) + "\nStop " + str.tostring(stop, format.mintick) + "\nTarget " + str.tostring(target, format.mintick)
+
+if buySignal
+    label.new(bar_index, low, "BUY", style = label.style_label_up, color = color.black, textcolor = color.white, tooltip = levels(low - atr * atrBuffer))
+    alert("BUY signal " + syminfo.ticker + "\n" + levels(low - atr * atrBuffer), alert.freq_once_per_bar_close)
+if sellSignal
+    label.new(bar_index, high, "SELL", style = label.style_label_down, color = color.white, textcolor = color.black, tooltip = levels(high + atr * atrBuffer))
+    alert("SELL signal " + syminfo.ticker + "\n" + levels(high + atr * atrBuffer), alert.freq_once_per_bar_close)
+
+alertcondition(buySignal, "Buy signal", "Buy signal on {{ticker}} at {{close}}")
+alertcondition(sellSignal, "Sell signal", "Sell signal on {{ticker}} at {{close}}")
