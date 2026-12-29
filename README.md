@@ -2,7 +2,9 @@
 
 Backtester for a 15-minute opening range breakout with retest, for MES.
 
-**No real-data result exists yet.** The tests only show that the code follows the rules.
+**Not proven.** The only real-data run so far is 47 days of Yahoo 5-minute bars
+(2026-10-19 to 2026-12-28): 37 trades, +$2,842 on one MES after estimated costs, 95% range
+per trade -$1 to +$164. Three trades made most of it. A $200 account blew up on trade 2.
 
 ## Rules
 1. High and low of 9:30-9:45 ET.
