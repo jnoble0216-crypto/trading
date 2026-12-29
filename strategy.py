@@ -16,6 +16,7 @@ NEAR_RIM = 0.05               # "forming" = within 5% of the rim
 
 DTE, EXIT_DTE = 60, 21        # buy 60 days out, sell with 21 days left
 DELTA = 0.65
+SHORT_DELTA = 0.30            # the call sold in a call spread
 RATE = 0.04
 N = NormalDist()
 

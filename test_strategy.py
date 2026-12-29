@@ -4,6 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from backtest import option_return
 from data import NY, parse
 from strategy import call_price, find_cup, qqq_filter, strike_for_delta
 
@@ -60,3 +61,13 @@ def test_unfinished_bar_is_dropped():
         {"open": [1, 2], "close": [1, 2], "volume": [1, 2]}]}}]}}
     assert len(parse(raw, datetime(2026, 12, 29, 12, 0, tzinfo=NY))) == 1
     assert len(parse(raw, datetime(2026, 12, 29, 17, 0, tzinfo=NY))) == 2
+
+
+def test_call_spread():
+    def r(s1, short=0.30, cost=0.0):
+        return option_return(100, s1, 39, 0.4, 1.0, cost, short)
+    assert r(100, None) < r(100) < 0           # flat stock: the spread decays less
+    assert r(200) == pytest.approx(r(300), abs=0.01)  # gain is capped
+    assert r(300) < r(300, None)
+    assert r(1) == -1                          # can't lose more than was paid
+    assert r(110, cost=0.03) < r(110)

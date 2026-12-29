@@ -5,18 +5,27 @@ import numpy as np
 import pandas as pd
 
 from data import ROOT, load
-from strategy import (DTE, EXIT_DTE, TOP_SHARE, call_price, find_cup, momentum_rank,
+from strategy import (DELTA, DTE, EXIT_DTE, SHORT_DELTA, TOP_SHARE, call_price, find_cup, momentum_rank,
                       qqq_filter, strike_for_delta)
 
 HOLD = round((DTE - EXIT_DTE) * 252 / 365)  # trading days
 
 
-def option_return(s0, s1, days, vol, iv_x, cost):
+def option_return(s0, s1, days, vol, iv_x, cost, short_delta=None):
+    """Return on the premium paid. With short_delta, a call spread. Costs hit each leg."""
     iv = max(vol * iv_x, 0.10)
-    k = strike_for_delta(s0, DTE / 365, iv)
-    paid = call_price(s0, k, DTE / 365, iv) * (1 + cost)
-    got = call_price(s1, k, (DTE - days) / 365, iv) * (1 - cost)
-    return got / paid - 1
+
+    def leg(delta):
+        k = strike_for_delta(s0, DTE / 365, iv, delta)
+        return call_price(s0, k, DTE / 365, iv), call_price(s1, k, (DTE - days) / 365, iv)
+
+    buy, sell = leg(DELTA)
+    paid, got = buy * (1 + cost), sell * (1 - cost)
+    if short_delta:
+        buy, sell = leg(short_delta)
+        paid -= buy * (1 - cost)
+        got -= sell * (1 + cost)
+    return max(got, 0.0) / paid - 1
 
 
 def collect(qqq, stocks, iv_x, cost):
@@ -40,13 +49,21 @@ def collect(qqq, stocks, iv_x, cost):
             exit_ = next((i + 1 for i in range(entry, last) if c[i] < cup["rim"]), last)
             day = f.index[t]
             held = (f.index[exit_] - f.index[entry]).days
+            full = (f.index[last] - f.index[entry]).days
+
+            def option(end, days, short=None):
+                return option_return(o[entry], o[end], days, vol[t], iv_x, cost, short)
+
             out.append({
                 "symbol": s, "signal": day, "entry": f.index[entry], "exit": f.index[exit_],
                 "qqq_on": bool(on[day]), "strong": bool(rank.at[day, s] > 1 - TOP_SHARE),
                 "stock": o[exit_] / o[entry] - 1,
                 "hold": o[last] / o[entry] - 1,
                 "hold_vs_market": o[last] / o[entry] - 1 - market[day],
-                "option": option_return(o[entry], o[exit_], held, vol[t], iv_x, cost)})
+                "option": option(exit_, held),
+                "spread": option(exit_, held, SHORT_DELTA),
+                "option_hold": option(last, full),
+                "spread_hold": option(last, full, SHORT_DELTA)})
     return pd.DataFrame(out).sort_values("signal").reset_index(drop=True)
 
 
@@ -82,10 +99,17 @@ def main():
     for title, col in ((f"Stock, held {HOLD} trading days", "hold"),
                        ("Same, minus the average stock over the same days", "hold_vs_market"),
                        ("Stock, with the exit below the rim", "stock"),
-                       (f"Modelled call (iv x{a.iv}, cost {a.cost:.0%} a side), same exits", "option")):
+                       (f"Modelled call (iv x{a.iv}, cost {a.cost:.0%} a side), same exits", "option"),
+                       ("Modelled call spread, same exits", "spread"),
+                       ("Modelled call, no early exit", "option_hold"),
+                       ("Modelled call spread, no early exit", "spread_hold")):
         print(title, head, *(line(n, x, col) for n, x in sets), "", sep="\n")
-    print("Full strategy by year (modelled call)")
-    print(full.groupby(full.signal.dt.year).option.agg(["count", "mean", "median"]).round(3).to_string())
+    better = full.spread - full.option
+    lo, hi = interval(better, full.signal.dt.to_period("M"))
+    print(f"Spread minus call, same trades: {better.mean():+.1%} (95% range {lo:+.1%} to {hi:+.1%})\n")
+    print("Full strategy by year, mean return")
+    years = full.groupby(full.signal.dt.year)
+    print(years[["option", "spread"]].mean().round(3).assign(trades=years.size()).to_string())
     full.to_csv(ROOT / "data" / "trades.csv", index=False)
     print("\nFull-strategy trades saved to data/trades.csv")
     if failed:

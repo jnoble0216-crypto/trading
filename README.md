@@ -26,11 +26,17 @@ stock, and a breakout from a cup.
 | Stock, held 27 trading days | +1.2% | +1.0% | 55% | -0.6% to +2.9% |
 | Same, minus the average stock | 0.0% | -1.2% | 46% | -1.1% to +1.1% |
 | Modelled call | -7.4% | -24.2% | 23% | -15.3% to +0.4% |
+| Modelled call spread (0.65 / 0.30 delta) | -7.5% | -20.6% | 26% | -13.0% to -2.0% |
+| Call spread, no early exit | -6.3% | -9.8% | 44% | -15.2% to +2.4% |
+
+Spreads are very sensitive to fills. By cost per leg, per side, the same-exits spread averages
+-7.5% at 3%, -2.2% at 1.5% and +3.4% at zero (95% range -3.0% to +9.7%).
 
 ## Limits
 
 - Option results are **modelled** (Black-Scholes, volatility estimated from the stock's
-  past moves and held constant, 3% cost per side), not real option prices.
+  past moves and held constant, 3% cost per side on each leg), not real option prices. Both legs of a spread use the same
+  volatility; in practice the sold call often brings in less than that.
 - `universe.txt` is a recent S&P 500 + Nasdaq 100 list. Companies that failed or left the
   indexes are missing, which probably flatters the stock returns.
 - Prices exclude dividends. Earnings dates and bid/ask spreads aren't checked.
