@@ -66,6 +66,14 @@ Pass `--tz` if the file is not in UTC; the program stops if the time zone looks 
 Files in `data/` are not committed.
 
 ## NinjaTrader
-`ninjatrader/OrbRetest15.cs` is the same strategy for a 5-minute chart. It has not been
-compiled in NinjaTrader. It refuses real-time trades on any account except the one named in
-"Allowed account" (default `Sim101`).
+`ninjatrader/OrbRetest15.cs` is the ORB retest for a 5-minute MNQ chart in NinjaTrader Desktop:
+one contract, 2R target, at most $250 risk per trade, $98,000 account floor. It refuses any other
+instrument, and any real-time account except "Allowed account" (default `Sim101`).
+
+`python ninjatrader/check/check.py` compiles it against a small stand-in for NinjaTrader and
+checks its entries against Python's. It has never been run in NinjaTrader itself. Exits are not
+covered by that check.
+
+The $250 limit is about an eighth of the $2,000 drawdown. On 2019-2026 Nasdaq prices it kept
+1,143 of 1,580 trades (+$11,885, worst drop $2,296, floor hit from 5% of starting points), but
+since 2025 it skips about 60% of trades, because ranges have grown.

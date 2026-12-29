@@ -1,5 +1,6 @@
 // 15-minute opening range breakout, retest, confirmation. Same rules as orb/strategy.py.
-// Use on a 5-MINUTE chart of MES. NOT YET COMPILED OR RUN IN NINJATRADER: test in sim first.
+// Use on a 5-MINUTE chart of MNQ. Compiled and checked against orb/strategy.py with a stand-in
+// for NinjaTrader (ninjatrader/check), but never run in NinjaTrader itself: test in sim first.
 #region Using declarations
 using System;
 using System.ComponentModel.DataAnnotations;
@@ -32,11 +33,12 @@ namespace NinjaTrader.NinjaScript.Strategies
                 BarsRequiredToTrade = 3;
                 Slippage = 1;
 
+                AllowedInstrument = "MNQ";
                 AllowedAccount = "Sim101";
                 AccountFloor = 98000;
-                MaxRiskDollars = 200;
+                MaxRiskDollars = 250;
                 MaxContracts = 1;
-                TargetR = 1.5;
+                TargetR = 2;
                 StopAtRetest = false;
             }
             else if (State == State.DataLoaded)
@@ -48,6 +50,13 @@ namespace NinjaTrader.NinjaScript.Strategies
             if (BarsPeriod.BarsPeriodType != BarsPeriodType.Minute || BarsPeriod.Value != 5)
             {
                 if (CurrentBar == 0) Print(Name + ": needs a 5-minute chart. Not trading.");
+                return;
+            }
+
+            if (Instrument.MasterInstrument.Name != AllowedInstrument)
+            {
+                if (CurrentBar == 0) Print(Name + ": this chart is " + Instrument.MasterInstrument.Name
+                    + ", allowed is " + AllowedInstrument + ". Not trading.");
                 return;
             }
 
@@ -134,6 +143,10 @@ namespace NinjaTrader.NinjaScript.Strategies
         }
 
         #region Properties
+        [NinjaScriptProperty]
+        [Display(Name = "Allowed instrument", Order = 0, GroupName = "Safety")]
+        public string AllowedInstrument { get; set; }
+
         [NinjaScriptProperty]
         [Display(Name = "Allowed account", Order = 1, GroupName = "Safety")]
         public string AllowedAccount { get; set; }
