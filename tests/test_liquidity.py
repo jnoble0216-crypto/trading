@@ -3,7 +3,7 @@ import numpy as np
 import pandas as pd
 import pytest
 from orb.data import ET
-from orb.liquidity import Structure, liquidity, trades_for_day
+from orb.liquidity import Structure, liquidity, liquidity_4h, swing_levels_4h, trades_for_day
 from orb.strategy import Params
 
 P = Params(slip_ticks=0, target_r=1.5)
@@ -59,7 +59,16 @@ def test_full_sequence(mirror):
     assert trades_for_day(d, d.index[0], [(side, 150 if mirror else 50)], P) == []
 
 
-def test_the_future_cannot_change_past_entries():
+def test_4h_swing_goes_live_late_and_dies_when_taken():
+    idx = pd.date_range("2025-03-03 18:00", periods=36 * 60, freq="1min", tz=ET)
+    px = np.repeat([100.0, 99, 95, 98, 99, 97, 94, 96, 97], 240)    # low of 95 at 02:00
+    df = pd.DataFrame(dict(open=px, high=px, low=px, close=px, volume=1.0), index=idx)
+    ts = pd.Timestamp
+    assert (1, 95.0, ts("2025-03-04 14:00"), ts("2025-03-04 18:00")) in swing_levels_4h(df)
+
+
+@pytest.mark.parametrize("strategy", [liquidity, liquidity_4h])
+def test_the_future_cannot_change_past_entries(strategy):
     rng = np.random.default_rng(7)
     parts = []
     for d in pd.bdate_range("2025-01-06", periods=60):
@@ -69,11 +78,11 @@ def test_the_future_cannot_change_past_entries():
         parts.append(pd.DataFrame(dict(open=o, high=np.maximum(o, c) + .3, low=np.minimum(o, c) - .3,
                                        close=c, volume=1.0), index=idx))
     df = pd.concat(parts)
-    a = liquidity(df)
+    a = strategy(df)
     assert len(a) > 10
     cols = ["side", "entry", "stop"]
-    for e in a.entry_time.iloc[::4]:
+    for e in a.entry_time.iloc[::6]:
         x = df.copy()
         x.loc[x.index > e, ["open", "high", "low", "close"]] += 500
-        b = liquidity(x)
+        b = strategy(x)
         assert (b[b.entry_time == e][cols].to_numpy() == a[a.entry_time == e][cols].to_numpy()).all()

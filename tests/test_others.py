@@ -53,7 +53,7 @@ def test_gap_fade_only_on_big_gaps():
     assert (r.side, r.entry_time.time(), r.stop) == (-1, dt.time(9, 31), 105)
 
 
-@pytest.mark.parametrize("name", [n for n in ALL if n != "liquidity"])   # liquidity needs overnight bars
+@pytest.mark.parametrize("name", [n for n in ALL if "liquidity" not in n])   # liquidity needs overnight bars
 def test_the_future_cannot_change_past_entries(name):
     rng = np.random.default_rng(5)
     days = []
