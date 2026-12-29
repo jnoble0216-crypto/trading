@@ -11,7 +11,20 @@ money, which the longer test shows was luck.
 Prices are an S&P 500 CFD from HistData.com, not MES. Over the four weeks that overlap, its
 5-minute moves correlate 0.993 with MES. 58 days in Feb-Jul 2023 are missing their open.
 
-## Rules
+## Other ideas tested
+Same data, one MES, after estimated costs. Rules are in `orb/others.py` and `orb/bos_fvg.py`.
+The newest 30% (from 2024-08-07) is now used up for `momentum` and `bos_fvg`: do not tune on it.
+
+| Idea | Older 70% | Newest 30% | Verdict |
+|---|---|---|---|
+| momentum | +$4,602 | -$1,210 | failed the final check |
+| last_half | -$5,289 | not run | rejected |
+| gap_fade | -$8,330 | not run | rejected |
+| bos_fvg (5-minute, 1.5x) | -$9,203 | -$4,205 | rejected |
+
+    python compare.py data/SPX_histdata_1m.csv
+
+## ORB rules
 1. High and low of 9:30-9:45 ET.
 2. A 5-minute candle closes beyond a line.
 3. A later candle touches the line again.

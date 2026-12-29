@@ -56,13 +56,18 @@ def find_signal(five, hi, lo, p):
     return None
 
 
-def simulate(day, entry_time, side, stop, p):
-    """Walk the bars from entry. If one bar hits both stop and target, count the stop."""
+def simulate(day, entry_time, side, stop, p, limit=None):
+    """Walk the bars from entry. If one bar hits both stop and target, count the stop.
+
+    Enters at the open plus slippage, or at `limit` when a resting order is filled inside
+    the first bar. That bar can then hit the stop, but not the target, because the order
+    of prices inside it is unknown.
+    """
     bars = day[(day.index >= entry_time) & (day.index.time < p.flat)]
     if bars.empty:
         return None
     slip = p.slip_ticks * p.tick
-    entry = bars.open.iloc[0] + side * slip
+    entry = bars.open.iloc[0] + side * slip if limit is None else limit
     risk = side * (entry - stop)
     if risk <= 0:
         return None
@@ -78,7 +83,7 @@ def simulate(day, entry_time, side, stop, p):
             break
         worst = min(worst, side * (adverse - entry))
         # The target is a limit order: price must trade THROUGH it to count.
-        if target is not None and side * ((h if side == 1 else l) - target) > 0:
+        if target is not None and (limit is None or t > entry_time) and side * ((h if side == 1 else l) - target) > 0:
             fill, reason = target, "target"
             break
     else:
