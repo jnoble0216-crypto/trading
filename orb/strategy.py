@@ -18,7 +18,7 @@ import pandas as pd
 @dataclass(frozen=True)
 class Params:
     stop: str = "range"            # "range" or "retest"
-    target_r: float | None = 2.0   # None = no target, exit at flat time
+    target_r: float | None = 1.5   # None = no target, exit at flat time
     tick: float = 0.25
     retest_ticks: int = 0          # how close to the line counts as a touch
     last_entry: dt.time = dt.time(15, 0)

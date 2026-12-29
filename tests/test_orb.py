@@ -4,10 +4,10 @@ import numpy as np
 import pandas as pd
 import pytest
 from orb.account import Account, play
-from orb.data import ET, check_timezone, load_ninjatrader
+from orb.data import ET, load_ninjatrader, wrong_clock_months
 from orb.strategy import Params, run
 
-P = Params(slip_ticks=0)
+P = Params(slip_ticks=0, target_r=2.0)
 RANGE = [(100, 110, 90, 100)] * 3                       # high 110, low 90
 
 
@@ -108,8 +108,17 @@ def test_ninjatrader_file_and_timezone(tmp_path):
         for i in range(60)))
     df = load_ninjatrader(f)
     assert df.index[0] == pd.Timestamp("2025-07-01 09:00", tz=ET)
-    assert check_timezone(df)
-    assert not check_timezone(load_ninjatrader(f, tz=ET))
+    assert wrong_clock_months(df) == []
+
+
+def test_clock_wrong_for_only_part_of_the_year_is_caught():
+    days = []
+    for d, open_minute in (("2025-01-06", 570), ("2025-07-07", 630)):
+        idx = pd.date_range(f"{d} 08:00", periods=240, freq="1min", tz=ET)
+        m = idx.hour * 60 + idx.minute
+        days.append(pd.DataFrame(dict(open=5.0, high=6.0, low=4.0, close=5.0,
+                                      volume=np.where(m >= open_minute, 900.0, 100.0)), index=idx))
+    assert wrong_clock_months(pd.concat(days)) == ["2025-07"]
 
 
 def test_no_edge_on_random_walk():

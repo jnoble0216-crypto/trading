@@ -2,9 +2,14 @@
 
 Backtester for a 15-minute opening range breakout with retest, for MES.
 
-**Not proven.** The only real-data run so far is 47 days of Yahoo 5-minute bars
-(2026-10-19 to 2026-12-28): 37 trades, +$2,842 on one MES after estimated costs, 95% range
-per trade -$1 to +$164. Three trades made most of it. A $200 account blew up on trade 2.
+**Result: no edge found. Do not trade this live.** 2019-01-02 to 2026-11-13, 1,587 trades,
+one MES, target 1.5x risk, stop at the far side of the range: -$3,700 after estimated costs
+(profit factor 0.95). A coin flip for direction did as well 31% of the time. Before costs it
+made about $1.71 a trade; costs are about $4. An earlier 47-day test on MES bars made
+money, which the longer test shows was luck.
+
+Prices are an S&P 500 CFD from HistData.com, not MES. Over the four weeks that overlap, its
+5-minute moves correlate 0.993 with MES. 58 days in Feb-Jul 2023 are missing their open.
 
 ## Rules
 1. High and low of 9:30-9:45 ET.
@@ -12,13 +17,15 @@ per trade -$1 to +$164. Three trades made most of it. A $200 account blew up on 
 3. A later candle touches the line again.
 4. That candle or a later one closes back beyond the line, green for a buy, red for a sell.
 5. Enter at the next bar. Stop at the other side of the range.
-6. *Assumed, not specified by the trader:* target 2x risk, one trade a day,
+6. Target 1.5x risk (risk 1 to make 1.5). *Assumed:* one trade a day,
    no entry after 15:00, flat at 15:55 ET.
 
 ## Run
-In NinjaTrader, export MES 1-minute "Last" data from the Historical Data window into `data/`.
+To test on MES itself, export MES 1-minute "Last" data from NinjaTrader's Historical Data window into `data/`.
 
     pip install -r requirements.txt
+    python download_histdata.py 2019 2026
+    python backtest.py data/SPX_histdata_1m.csv
     python backtest.py data/MES.txt
     python backtest.py data/MES.txt --stop retest --target 1.5
     python -m pytest

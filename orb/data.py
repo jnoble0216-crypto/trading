@@ -41,12 +41,23 @@ def _finish(df, idx, stamp, minutes):
     return df
 
 
-def check_timezone(df):
-    """True if volume jumps at 9:30 ET, as it does for US index futures.
+def wrong_clock_months(df):
+    """Months where activity does not jump most at 9:30 ET, when US stocks open.
 
-    A wrong time zone silently ruins an opening range test, so this matters.
+    Compares 9:30 with one hour either side, month by month, since a daylight saving
+    mistake spoils only part of a year. Uses volume, or bar size if there is none.
+    Medians, so that 8:30 news days do not mislead it.
     """
+    act = df.volume if df.volume.sum() > 0 else df.high - df.low
     m = df.index.hour * 60 + df.index.minute
-    before = df.volume[(m >= 555) & (m < 570)].mean()
-    after = df.volume[(m >= 570) & (m < 585)].mean()
-    return bool(after > 1.5 * before)
+    bad = []
+    for month, g in act.groupby(df.index.strftime("%Y-%m")):
+        mm = m[df.index.get_indexer(g.index)]
+        jump = {}
+        for t in (510, 570, 630):
+            before, after = g[(mm >= t - 10) & (mm < t)], g[(mm >= t) & (mm < t + 10)]
+            if len(before) and len(after):
+                jump[t] = after.median() / max(before.median(), 1e-9)
+        if jump and max(jump, key=jump.get) != 570:
+            bad.append(month)
+    return bad

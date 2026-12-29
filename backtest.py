@@ -3,7 +3,7 @@ python backtest.py data/MES.csv        (time,open,high,low,close,volume)"""
 import argparse
 from dataclasses import replace
 from orb.account import LIVE_ANY, LIVE_CAP, SIM, monte_carlo, play
-from orb.data import check_timezone, load_csv, load_ninjatrader
+from orb.data import load_csv, load_ninjatrader, wrong_clock_months
 from orb.stats import coin_flip_p, summary
 from orb.strategy import Params, run, sessions
 
@@ -26,16 +26,18 @@ def main():
     ap.add_argument("--tz", default="UTC", help="time zone of the file")
     ap.add_argument("--minutes", type=int, default=1, choices=(1, 5), help="bar size in the file")
     ap.add_argument("--stop", default="range", choices=("range", "retest"))
-    ap.add_argument("--target", default="2", help="multiple of risk, or none")
+    ap.add_argument("--target", default="1.5", help="multiple of risk, or none")
     ap.add_argument("--fees", type=float, default=2.0, help="round trip, per contract")
     ap.add_argument("--force", action="store_true", help="run even if the time zone looks wrong")
     a = ap.parse_args()
 
     load = load_csv if a.file.lower().endswith(".csv") else load_ninjatrader
     df = load(a.file, tz=a.tz, minutes=a.minutes)
-    if not check_timezone(df) and not a.force:
-        raise SystemExit("Volume does not jump at 9:30 ET, so the time zone is probably wrong. "
-                         "Try --tz America/New_York or --tz America/Chicago.")
+    bad = wrong_clock_months(df)
+    if bad and not a.force:
+        raise SystemExit(f"Activity does not jump at 9:30 ET in: {', '.join(bad)}. "
+                         "The time zone is probably wrong. Try --tz America/New_York or "
+                         "--tz America/Chicago, or --force to run anyway.")
     p = Params(stop=a.stop, target_r=None if a.target == "none" else float(a.target))
     days = [s[0] for s in sessions(df)]
     if len(days) < 2:
@@ -66,7 +68,7 @@ def main():
     print("\nVARIATIONS on the first 70% only (picking the best one here is how people fool themselves)")
     early = df[df.index.date < cut]
     for stop in ("range", "retest"):
-        for tgt in (1.0, 2.0, 3.0, None):
+        for tgt in (1.0, 1.5, 2.0, None):
             t = run(early, replace(p, stop=stop, target_r=tgt))
             if len(t):
                 s = summary(t, fees=a.fees)

@@ -36,7 +36,7 @@ namespace NinjaTrader.NinjaScript.Strategies
                 AccountFloor = 98000;
                 MaxRiskDollars = 200;
                 MaxContracts = 1;
-                TargetR = 2;
+                TargetR = 1.5;
                 StopAtRetest = false;
             }
             else if (State == State.DataLoaded)
