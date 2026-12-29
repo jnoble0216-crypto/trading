@@ -3,7 +3,8 @@ import numpy as np
 import pandas as pd
 import pytest
 from orb.data import ET
-from orb.liquidity import Structure, liquidity, liquidity_4h, swing_levels_4h, trades_for_day
+from orb.liquidity import (Structure, liquidity, liquidity_4h, liquidity_last_4h,
+                           last_candle_levels_4h, swing_levels_4h, trades_for_day)
 from orb.strategy import Params
 
 P = Params(slip_ticks=0, target_r=1.5)
@@ -67,7 +68,16 @@ def test_4h_swing_goes_live_late_and_dies_when_taken():
     assert (1, 95.0, ts("2025-03-04 14:00"), ts("2025-03-04 18:00")) in swing_levels_4h(df)
 
 
-@pytest.mark.parametrize("strategy", [liquidity, liquidity_4h])
+def test_last_4h_candle_is_replaced_by_the_next():
+    idx = pd.date_range("2025-03-03 18:00", periods=16 * 60, freq="1min", tz=ET)
+    px = np.repeat([100.0, 101, 100.5, 102], 240)
+    got = last_candle_levels_4h(pd.DataFrame(dict(open=px, high=px, low=px, close=px, volume=1.0), index=idx))
+    ts = pd.Timestamp
+    assert (1, 101.0, ts("2025-03-04 02:00"), ts("2025-03-04 02:00")) in got     # taken at once
+    assert (-1, 101.0, ts("2025-03-04 02:00"), ts("2025-03-04 05:59")) in got    # never taken
+
+
+@pytest.mark.parametrize("strategy", [liquidity, liquidity_4h, liquidity_last_4h])
 def test_the_future_cannot_change_past_entries(strategy):
     rng = np.random.default_rng(7)
     parts = []

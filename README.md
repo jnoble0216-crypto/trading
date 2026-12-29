@@ -24,10 +24,12 @@ newest 30% (from 2024-08-07) is used up: do not tune on it. New ideas need new d
 | bos_fvg (5-minute, 1.5x) | -$9,203 | -$4,205 | rejected |
 | liquidity (sweep, 5-minute shift and gap, 1-minute trigger, 1.5x) | -$2,206 | -$2,063 | rejected |
 | liquidity_4h (same, with untouched 4-hour swings as levels) | -$1,885 over all years | | rejected |
+| liquidity_last_4h (same, with the last finished 4-hour candle's high and low; the trader's own rule) | -$2,811 over all years | | rejected |
 
 `liquidity_4h` in 2026: 110 sweeps, 59 trades, 23 winners, -$751. That is HistData to Nov 13
 (53 trades) plus real MES 1-minute bars from Yahoo for Nov 30 to Dec 29 (6 trades, all
-stopped out). Nov 16-27 is missing.
+stopped out). Nov 16-27 is missing. `liquidity_last_4h` over the same dates: 358 sweeps, 138
+trades, 58 winners, -$1,148.
 
     python compare.py data/SPX_histdata_1m.csv
     python chart_data.py data/SPX_histdata_1m.csv results/charts.json

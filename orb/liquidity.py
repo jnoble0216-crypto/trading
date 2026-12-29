@@ -57,9 +57,8 @@ class Structure:
 
 
 def trades_for_day(bars, start, levels, p, pullback=True, log=None):
-    """`bars`: 1-minute bars from 04:00. `levels`: [(side to trade, price, live from)].
-
-    `live from` is optional. If `log` is a list, each setup adds a dict to it with the
+    """`bars`: 1-minute bars from 04:00. `levels`: [(side to trade, price, live from, last
+    minute it counts)]. The two times are optional. If `log` is a list, each setup adds a dict to it with the
     time it reached each step.
     """
     t = bars.index
@@ -67,7 +66,7 @@ def trades_for_day(bars, start, levels, p, pullback=True, log=None):
     bucket = t.floor("5min")
     one, five = Structure(0.0001), Structure(0.0002)
     first = o[t.searchsorted(start)]
-    levels = [lv if len(lv) == 3 else (*lv, start) for lv in levels]
+    levels = [lv if len(lv) == 4 else (*lv, start, bars.index[-1]) for lv in levels]
     levels, out = [lv for lv in levels if lv[2] > start or lv[0] * (first - lv[1]) >= 0], []
     seen = {}
     side, shift_age, gap, touched, busy = 0, None, None, False, None
@@ -78,7 +77,7 @@ def trades_for_day(bars, start, levels, p, pullback=True, log=None):
         free = t[j] >= start and (busy is None or t[j] > busy)
         if t[j] >= start:
             for lv in list(levels):
-                if t[j] >= lv[2] and lv[0] * ((l[j] if lv[0] == 1 else h[j]) - lv[1]) < 0:
+                if lv[2] <= t[j] <= lv[3] and lv[0] * ((l[j] if lv[0] == 1 else h[j]) - lv[1]) < 0:
                     levels.remove(lv)
                     if free and lv[0] != side:
                         side, shift_age, gap, touched = lv[0], None, None, False
@@ -164,13 +163,40 @@ def swing_levels_4h(df):
     return out
 
 
-def liquidity_4h(df, p=Params(target_r=1.5), pullback=True, log=None):
+def last_candle_levels_4h(df):
+    """High and low of the last finished 4-hour candle, in the same form.
+
+    Each pair goes live when its candle closes, and dies when price first trades through
+    it or when the next candle closes, whichever is sooner.
+    """
+    wall = df.set_axis(df.index.tz_localize(None))
+    c = wall.resample("4h", offset="2h").agg(dict(high="max", low="min")).dropna()
+    H, L, T = df.high.to_numpy(), df.low.to_numpy(), wall.index
+    four, out = pd.Timedelta(hours=4), []
+    for i in range(len(c)):
+        live = c.index[i] + four
+        end = c.index[i + 1] + four if i + 1 < len(c) else live + four
+        a, z = T.searchsorted(live), T.searchsorted(end)
+        for side, x, through in ((-1, c.high.iloc[i], H[a:z] > c.high.iloc[i]),
+                                 (1, c.low.iloc[i], L[a:z] < c.low.iloc[i])):
+            dead = T[a + through.argmax()] if through.any() else end - pd.Timedelta(minutes=1)
+            out.append((side, x, live, dead))
+    return out
+
+
+def liquidity_last_4h(df, p=Params(target_r=1.5), pullback=True, log=None):
+    """The same setup, with the last finished 4-hour candle's high and low as the levels."""
+    return liquidity_4h(df, p, pullback, log, last_candle_levels_4h)
+
+
+def liquidity_4h(df, p=Params(target_r=1.5), pullback=True, log=None, find=swing_levels_4h):
     """The same setup, with 4-hour swing highs and lows as the key levels."""
-    levels, out = swing_levels_4h(df), []
+    levels, out = find(df), []
     for date, day, *_ in sessions(df):
         midnight = pd.Timestamp(date)
         nine30, close = midnight + pd.Timedelta(hours=9.5), midnight + pd.Timedelta(hours=16)
-        todays = [(s, x, max(live, nine30).tz_localize(day.index.tz)) for s, x, live, dead in levels
+        todays = [(s, x, max(live, nine30).tz_localize(day.index.tz),
+                   dead.tz_localize(day.index.tz, ambiguous=False, nonexistent="shift_forward")) for s, x, live, dead in levels
                   if live < close and dead >= nine30]
         start = nine30.tz_localize(day.index.tz)
         a = df.index.searchsorted(start - pd.Timedelta(hours=5.5))
