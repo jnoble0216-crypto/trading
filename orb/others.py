@@ -19,6 +19,7 @@ import datetime as dt
 import numpy as np
 import pandas as pd
 from .bos_fvg import bos_fvg
+from .liquidity import liquidity
 from .strategy import Params, sessions, simulate
 
 CHECKS = [dt.time(h, m) for h in range(10, 16) for m in (0, 30)]
@@ -102,4 +103,4 @@ def gap_fade(df, p=replace(BASE, target_r=1.5)):
     return pd.DataFrame(out)
 
 
-ALL = dict(momentum=momentum, last_half=last_half, gap_fade=gap_fade, bos_fvg=bos_fvg)
+ALL = dict(momentum=momentum, last_half=last_half, gap_fade=gap_fade, bos_fvg=bos_fvg, liquidity=liquidity)
