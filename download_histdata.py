@@ -1,6 +1,8 @@
-"""Download free 1-minute S&P 500 index CFD prices (SPXUSD) from HistData.com.
+"""Download free 1-minute prices from HistData.com. The S&P 500 (SPXUSD) by default.
 
 python download_histdata.py 2019 2026
+python download_histdata.py 2019 2026 nsxusd      Nasdaq 100; also xauusd, wtiusd, eurusd,
+                                                  grxeur (DAX), ukxgbp (FTSE 100)
 
 Not MES futures: a CFD tracking the same index. Levels differ from futures by a
 slowly changing gap, but moves within a day are close. There is no volume.
@@ -19,19 +21,20 @@ import zipfile
 from pathlib import Path
 import pandas as pd
 
-PAGE = "https://www.histdata.com/download-free-forex-historical-data/?/ascii/1-minute-bar-quotes/spxusd/"
+PAGE = "https://www.histdata.com/download-free-forex-historical-data/?/ascii/1-minute-bar-quotes/"
 CACHE = Path("data/histdata")
 
 
-def fetch(period):
+def fetch(period, symbol):
     """period: '2023' or '2026/3'."""
-    f = CACHE / f"{period.replace('/', '-')}.zip"
+    f = CACHE / f"{'' if symbol == 'spxusd' else symbol + '-'}{period.replace('/', '-')}.zip"
+    url = f"{PAGE}{symbol}/{period}"
     if f.exists():
         return f
     web = urllib.request.build_opener(
         urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
-    web.addheaders = [("User-Agent", "Mozilla/5.0"), ("Referer", PAGE + period)]
-    page = web.open(PAGE + period, timeout=40).read().decode("utf8", "replace")
+    web.addheaders = [("User-Agent", "Mozilla/5.0"), ("Referer", url)]
+    page = web.open(url, timeout=40).read().decode("utf8", "replace")
     form = re.search(r'<form id="file_down".*?</form>', page, re.S)
     if not form:
         return None
@@ -61,17 +64,19 @@ def read(f):
 
 def main():
     CACHE.mkdir(parents=True, exist_ok=True)
+    symbol = sys.argv[3].lower() if len(sys.argv) > 3 else "spxusd"
     parts, this_year = [], dt.date.today().year
     for y in range(int(sys.argv[1]), int(sys.argv[2]) + 1):
         for period in [str(y)] if y < this_year else [f"{y}/{m}" for m in range(1, 13)]:
-            f = fetch(period)
+            f = fetch(period, symbol)
             if f is None:
                 print(period, "not available", flush=True)
                 continue
             parts.append(read(f))
             print(period, len(parts[-1]), "bars", flush=True)
     df = pd.concat(parts)
-    df.to_csv("data/SPX_histdata_1m.csv", index=False)
+    name = "SPX" if symbol == "spxusd" else symbol.upper()
+    df.to_csv(f"data/{name}_histdata_1m.csv", index=False)
     print(len(df), "bars", df.time.min(), "to", df.time.max())
 
 

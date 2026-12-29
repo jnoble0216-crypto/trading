@@ -2,7 +2,7 @@
 
 Backtester for a 15-minute opening range breakout with retest, for MES.
 
-**Result: no edge found. Do not trade this live.** 2019-01-02 to 2026-11-13, 1,587 trades,
+**Result on the S&P: no edge found. Do not trade this live.** 2019-01-02 to 2026-11-13, 1,587 trades,
 one MES, target 1.5x risk, stop at the far side of the range: -$3,700 after estimated costs
 (profit factor 0.95). A coin flip for direction did as well 31% of the time. Before costs it
 made about $1.71 a trade; costs are about $4. An earlier 47-day test on MES bars made
@@ -33,6 +33,15 @@ trades, 58 winners, -$1,148.
 
     python compare.py data/SPX_histdata_1m.csv
     python chart_data.py data/SPX_histdata_1m.csv results/charts.json
+
+## What predicts the opening range? (7 markets)
+`python edge_study.py` and `python target_study.py`, after `download_histdata.py` for each market.
+78 ideas were chosen on the S&P before 2024-08-07 and checked on six other markets. None held up,
+and price reached key levels no more often than the same distance the other way.
+
+ORB retest at 2R, after costs, per trade: Nasdaq +0.043R (t = 1.6, +$16,910 on one MNQ, worst drop
+$6,240), and negative on the S&P, gold, oil, euro, DAX and FTSE. The Nasdaq is the best of seven, so
+it is a lead, not proof. Yahoo futures, Nov 16 to Dec 29 2026: MNQ +$4,266 (24 trades), MES +$2,003 (21).
 
 ## ORB rules
 1. High and low of 9:30-9:45 ET.
