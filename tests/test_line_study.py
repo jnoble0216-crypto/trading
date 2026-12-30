@@ -1,6 +1,6 @@
 import pandas as pd
 import pytest
-from line_study import one_day
+from line_study import bounce, one_day
 from orb.data import ET
 
 
@@ -25,3 +25,13 @@ def test_small_move_and_no_return():
 
 def test_return_after_1030_does_not_count():
     assert not one_day(day([100, 94] + [94] * 12 + [100]), 10)["back"]
+
+
+@pytest.mark.parametrize("s", [1, -1])
+def test_partial_bounce(s):
+    p = lambda *v: day([100 + s * x for x in v])
+    assert bounce(p(0, 6, 8, 5, 4, 0), 10, s) == (True, True)
+    assert bounce(p(0, 6, 8, 5, 4, 9), 10, s) == (True, False)
+    assert bounce(p(0, 6, 8, 5, 4, 9), 10, s, part=0.75)[0] is False
+    assert bounce(p(0, 6, 8, 5), 10, s) == (False, None)
+    assert bounce(p(0, 3), 10, s) is None

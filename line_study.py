@@ -54,6 +54,32 @@ def one_day(day, u, away=AWAY, near=NEAR):
     return r
 
 
+def bounce(day, u, side=-1, part=0.5, away=AWAY):
+    """Looser version: after leaving on `side`, price gives back `part` of the move by 10:30.
+
+    Returns None if it never left, else (gave back?, then reached the line before a new extreme?)."""
+    t = np.array([x.hour * 60 + x.minute for x in day.index])
+    line = day.close[(t >= 510) & (t < 565)].median()
+    rest, m = day[t >= 565], t[t >= 565]
+    # measure everything as distance from the line in the direction it left
+    far = (side * (rest.high if side == 1 else rest.low) - side * line).to_numpy()
+    near = (side * (rest.low if side == 1 else rest.high) - side * line).to_numpy()
+    left, top = False, 0.0
+    for i in range(len(m)):
+        if m[i] >= 630 or (not left and m[i] >= 600):
+            break
+        if left and far[i] <= top and near[i] <= top * (1 - part):
+            for j in range(i, len(m)):
+                if far[j] > top:
+                    return True, False
+                if near[j] <= 0:
+                    return True, True
+            return True, None
+        top = max(top, far[i])
+        left = left or far[i] >= away * u
+    return (False, None) if left else None
+
+
 def study(df, **kw):
     m = df.index.hour * 60 + df.index.minute
     df = df[(m >= 510) & (m < 960)]
@@ -67,6 +93,10 @@ def study(df, **kw):
         if date in u.index and u[date] > 0:
             r = one_day(day, u[date], **kw)
             if r:
+                for side, name in ((-1, "down"), (1, "up")):
+                    for part in (0.5, 0.75):
+                        b = bounce(day, u[date], side, part)
+                        r[f"{name}{int(part * 100)}"], r[f"{name}{int(part * 100)}_line"] = b if b else (None, None)
                 rows.append(dict(date=date, u=u[date], **r))
     return pd.DataFrame(rows)
 
@@ -82,6 +112,12 @@ def report(name, t):
           f"went another {AWAY} u further first {left.further.mean():.0%} | median return {back.minutes.median():.0f} min after 9:30")
     print(f"   after coming back: away again on the same side first {known.again.astype(bool).sum()} of {len(known)}; "
           f"down-back-down {int((d.again == True).sum())}")
+    for name in ("down", "up"):
+        for part in ("50", "75"):
+            k = t[name + part]
+            n = t.loc[k == True, name + part + "_line"].dropna()
+            print(f"   left {name} {k.notna().sum()}, gave back {part}% by 10:30: {(k == True).sum()}; "
+                  f"then reached the line before a new extreme {(n == True).sum()} of {len(n)}")
 
 
 def main():

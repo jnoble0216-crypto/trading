@@ -70,6 +70,10 @@ Files in `data/` are not committed.
 between 9:25 and 10:00, then returns by 10:30. In 2026 (254 days, to Dec 30): 152 days, 88 of them
 down then back up. After returning, it left again on the same side first on 82 of 152: a coin flip.
 
+Looser count for drops only: it fell half a range below the line on 140 days in 2026 and won back at
+least half of the drop by 10:30 on 125, or three quarters on 107. From the half-way bounce, price
+reached the line before a new low 81 of 123 times in 2026, but 531 of 958 (55%) since 2019.
+
 ## NinjaTrader
 `ninjatrader/OrbRetest15.cs` is the ORB retest for a 5-minute MNQ chart in NinjaTrader Desktop:
 one contract, 2R target, at most $250 risk per trade, $98,000 account floor. It refuses any other
