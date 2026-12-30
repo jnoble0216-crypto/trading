@@ -74,6 +74,10 @@ Looser count for drops only: it fell half a range below the line on 140 days in 
 least half of the drop by 10:30 on 125, or three quarters on 107. From the half-way bounce, price
 reached the line before a new low 81 of 123 times in 2026, but 531 of 958 (55%) since 2019.
 
+`python bounce_study.py` trades it, buying the bounce or selling at the line, 56 versions, 2019 to
+Nov 13 2026. Three averaged above zero per trade (best +0.018R) and none was convincing on both sides
+of 2024-08-07. Win rates of 60-83% came with losses 1.5 to 4 times the size of the wins.
+
 ## NinjaTrader
 `ninjatrader/OrbRetest15.cs` is the ORB retest for a 5-minute MNQ chart in NinjaTrader Desktop:
 one contract, 2R target, at most $250 risk per trade, $98,000 account floor. It refuses any other
