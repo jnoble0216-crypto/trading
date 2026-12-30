@@ -65,6 +65,11 @@ To test on MES itself, export MES 1-minute "Last" data from NinjaTrader's Histor
 Pass `--tz` if the file is not in UTC; the program stops if the time zone looks wrong.
 Files in `data/` are not committed.
 
+## Pre-open line (Nasdaq)
+`python line_study.py`: price leaves the 8:30-9:25 median price by half a normal opening range
+between 9:25 and 10:00, then returns by 10:30. In 2026 (254 days, to Dec 30): 152 days, 88 of them
+down then back up. After returning, it left again on the same side first on 82 of 152: a coin flip.
+
 ## NinjaTrader
 `ninjatrader/OrbRetest15.cs` is the ORB retest for a 5-minute MNQ chart in NinjaTrader Desktop:
 one contract, 2R target, at most $250 risk per trade, $98,000 account floor. It refuses any other
